@@ -1,0 +1,375 @@
+extends RefCounted
+## Pure gameplay state: no rendering, input, or UI dependencies.
+
+const DIRECTIONS = [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1)]
+const VISION = 7
+const Combat = preload("res://core/combat.gd")
+var weapons: Dictionary = {}
+var elapsed_energy = 0
+var rng = RandomNumberGenerator.new()
+var tiles: Array[String] = []
+var player = {}
+var monsters: Array[Dictionary] = []
+var potions: Array[Vector2i] = []
+var visible = {}
+var explored = {}
+var messages: Array[String] = []
+var width = 0
+var height = 0
+var turn = 0
+var status = "playing"
+var exit_pos = Vector2i.ZERO
+var title = ""
+
+func new_game(hero_name: String = "Adventurer", seed_value: int = -1) -> void:
+	if seed_value < 0:
+		rng.randomize()
+	else:
+		rng.seed = seed_value
+	var data = JSON.parse_string(FileAccess.get_file_as_string("res://content/prototype.json"))
+	title = data.title
+	tiles.clear()
+	monsters.clear()
+	potions.clear()
+	visible.clear()
+	explored.clear()
+	messages.clear()
+	turn = 0
+	elapsed_energy = 0
+	weapons = data.weapons
+	status = "playing"
+	var base = data.player
+	player = {"name": hero_name, "pos": Vector2i.ZERO, "hp": int(base.hp), "max_hp": int(base.hp), "mana": int(base.mana), "max_mana": int(base.mana), "strength": int(base.strength), "dexterity": int(base.dexterity), "constitution": int(base.constitution), "intelligence": int(base.intelligence), "level": 1, "xp": 0, "potions": int(base.potions), "gold": 0}
+	for key in ["armor", "evasion", "accuracy", "critical", "speed", "arrows", "resistances", "condition_resistances"]:
+		player[key] = base[key] if base[key] is Dictionary else int(base[key])
+	player["weapon_id"] = "sword"
+	player["conditions"] = {}
+	player["attribute_points"] = 0
+	height = data.map.size()
+	width = data.map[0].length()
+	for y in range(height):
+		var row = ""
+		for x in range(width):
+			var c: String = data.map[y][x]
+			var p = Vector2i(x, y)
+			if c == "@":
+				player.pos = p
+			elif c == "p":
+				potions.append(p)
+			elif c == ">":
+				exit_pos = p
+			elif data.monsters.has(c):
+				var m: Dictionary = data.monsters[c].duplicate(true)
+				m["pos"] = p
+				m["hp"] = int(m.hp)
+				m["max_hp"] = m.hp
+				m["alert"] = false
+				m["energy"] = 0.0
+				m["conditions"] = {}
+				monsters.append(m)
+			row += c if c in ["#", "+", ">"] else "."
+		tiles.append(row)
+	log_line("Death need not be the end of your story.")
+	log_line("Defeat the four creatures, then reach the eastern stair.")
+	update_visibility()
+
+func tile(p: Vector2i) -> String:
+	if p.x < 0 or p.y < 0 or p.x >= width or p.y >= height:
+		return "#"
+	return tiles[p.y][p.x]
+
+func set_tile(p: Vector2i, value: String) -> void:
+	var row = tiles[p.y]
+	tiles[p.y] = row.substr(0, p.x) + value + row.substr(p.x + 1)
+
+func passable(p: Vector2i) -> bool:
+	return tile(p) not in ["#", "+"]
+
+func diagonal_clear(a: Vector2i, b: Vector2i) -> bool:
+	var d = b - a
+	if absi(d.x) == 1 and absi(d.y) == 1:
+		return passable(a + Vector2i(d.x, 0)) and passable(a + Vector2i(0, d.y))
+	return true
+
+func monster_at(p: Vector2i) -> int:
+	for i in range(monsters.size()):
+		if monsters[i].pos == p:
+			return i
+	return -1
+
+func log_line(message: String) -> void:
+	messages.append(message)
+	if messages.size() > 100:
+		messages.pop_front()
+
+func move_player(delta: Vector2i) -> bool:
+	if status != "playing" or delta not in DIRECTIONS:
+		return false
+	var p: Vector2i = player.pos + delta
+	if not diagonal_clear(player.pos, p) or tile(p) == "#":
+		return false
+	if skip_if_stunned():
+		return true
+	var cost = 100
+	if tile(p) == "+":
+		set_tile(p, ".")
+		log_line("You open the heavy wooden door.")
+	elif monster_at(p) >= 0:
+		if player.weapon_id == "bow":
+			return shoot_at(p)
+		attack(monster_at(p))
+		cost = int(weapons[player.weapon_id].cost)
+	else:
+		player.pos = p
+		if p in potions:
+			potions.erase(p)
+			player.potions += 1
+			log_line("You collect a healing potion.")
+		if p == exit_pos:
+			if monsters.is_empty():
+				turn += 1
+				status = "won"
+				log_line("The stair is clear. Your first trial is complete.")
+				update_visibility()
+				return true
+			log_line("The stair is sealed until every creature falls.")
+	advance_turn(cost)
+	return true
+
+func attack(index: int) -> void:
+	var m = monsters[index]
+	m.alert = true
+	var result = Combat.resolve(player, m, weapons[player.weapon_id], rng)
+	if not result.hit:
+		log_line("You miss the %s (%d%% hit chance)." % [m.name, result.chance])
+		return
+	m.hp = maxi(0, int(m.hp) - int(result.damage))
+	log_line("You strike the %s for %d %s damage%s. (%d absorbed)" % [m.name, result.damage, result.type, " — critical!" if result.critical else "", maxi(0, int(result.raw) - int(result.damage))])
+	if m.hp <= 0:
+		reward_kill(index)
+
+func reward_kill(index: int) -> void:
+	var m = monsters[index]
+	player.xp += int(m.xp)
+	var reward = rng.randi_range(4, 12)
+	player.gold += reward
+	log_line("The %s falls. +%d XP, +%d gold." % [m.name, m.xp, reward])
+	monsters.remove_at(index)
+	while player.xp >= player.level * 40:
+		player.xp -= player.level * 40
+		player.level += 1
+		var gain = maxi(1, 3 + Combat.modifier(int(player.constitution)))
+		player.max_hp += gain
+		player.hp = mini(player.max_hp, player.hp + gain)
+		player.max_mana += 2
+		player.mana = mini(player.max_mana, player.mana + 2)
+		player.attribute_points += 1
+		log_line("You reach level %d. +%d maximum HP, +2 mana, +1 attribute point." % [player.level, gain])
+
+func spend_attribute(stat: String) -> bool:
+	if status != "playing" or stat not in ["strength", "dexterity", "constitution", "intelligence"] or player.attribute_points <= 0:
+		return false
+	player.attribute_points -= 1
+	player[stat] += 1
+	if stat == "constitution":
+		player.max_hp += 2
+		player.hp += 2
+	elif stat == "intelligence":
+		player.max_mana += 2
+		player.mana += 2
+	log_line("Your %s increases to %d." % [stat, player[stat]])
+	return true
+
+func switch_weapon() -> bool:
+	if status != "playing":
+		return false
+	if skip_if_stunned():
+		return true
+	player.weapon_id = "bow" if player.weapon_id == "sword" else "sword"
+	# The shield is carried, but cannot be used with the two-handed bow.
+	player.armor = 1 if player.weapon_id == "bow" else 2
+	log_line("You ready your %s." % weapons[player.weapon_id].name)
+	advance_turn(100)
+	return true
+
+func shoot_at(p: Vector2i) -> bool:
+	if status != "playing" or player.weapon_id != "bow" or player.arrows <= 0:
+		return false
+	var index = monster_at(p)
+	if index < 0 or not visible.has(p) or not line_of_sight(player.pos, p) or player.pos.distance_to(p) > float(weapons.bow.range):
+		return false
+	# Other creatures block the shot. The target itself is excluded.
+	var start: Vector2i = player.pos
+	var distance = maxi(absi(p.x - start.x), absi(p.y - start.y))
+	for i in range(1, distance):
+		var between = Vector2i(Vector2(start).lerp(Vector2(p), float(i) / distance).round())
+		if monster_at(between) >= 0:
+			return false
+	if skip_if_stunned():
+		return true
+	player.arrows -= 1
+	attack(index)
+	advance_turn(int(weapons.bow.cost))
+	return true
+
+func skip_if_stunned() -> bool:
+	if player.conditions.has("stunned"):
+		log_line("You are stunned and lose your action.")
+		advance_turn(100)
+		return true
+	return false
+
+func tick_conditions(actor: Dictionary, is_player: bool) -> void:
+	var conditions: Dictionary = actor.conditions
+	var actor_name = "You" if is_player else str(actor.name)
+	for kind in conditions.keys():
+		if kind == "poisoned":
+			var damage = Combat.damage_after_defense(2, "poison", actor)
+			actor.hp = maxi(0, int(actor.hp) - damage)
+			log_line("%s suffer%s %d poison damage." % [actor_name, "" if is_player else "s", damage])
+		conditions[kind] -= 1
+		if conditions[kind] <= 0:
+			conditions.erase(kind)
+			log_line("%s: %s wears off." % [actor_name, kind])
+	if is_player and actor.hp <= 0:
+		mark_dead()
+
+func mark_dead() -> void:
+	if status == "playing":
+		status = "dead"
+		log_line("You have fallen. Begin a new trial to try again.")
+
+func drink_potion() -> bool:
+	if status != "playing" or player.potions <= 0 or player.hp >= player.max_hp:
+		return false
+	if skip_if_stunned():
+		return true
+	player.potions -= 1
+	var heal = mini(15, player.max_hp - player.hp)
+	player.hp += heal
+	log_line("You drink a potion and recover %d HP." % heal)
+	advance_turn()
+	return true
+
+func wait_turn() -> bool:
+	if status != "playing":
+		return false
+	if skip_if_stunned():
+		return true
+	log_line("You wait.")
+	advance_turn()
+	return true
+
+func advance_turn(cost: int = 100) -> void:
+	turn += 1
+	elapsed_energy += cost
+	# Conditions already active on the hero tick before enemies inflict new ones.
+	tick_conditions(player, true)
+	for m in monsters.duplicate():
+		if status != "playing":
+			break
+		var p: Vector2i = m.pos
+		var d: Vector2i = player.pos - p
+		if maxi(absi(d.x), absi(d.y)) <= VISION and line_of_sight(p, player.pos):
+			m.alert = true
+		if not m.alert:
+			continue
+		m.energy += float(m.speed) * cost / float(player.speed)
+		while m.energy >= 100.0 and status == "playing":
+			m.energy -= 100.0
+			if m.conditions.has("stunned"):
+				log_line("The %s is stunned." % m.name)
+			else:
+				monster_action(m)
+			tick_conditions(m, false)
+			if m.hp <= 0:
+				var index = monsters.find(m)
+				if index >= 0:
+					reward_kill(index)
+				break
+	update_visibility()
+
+func monster_action(m: Dictionary) -> void:
+	var p: Vector2i = m.pos
+	var d: Vector2i = player.pos - p
+	if maxi(absi(d.x), absi(d.y)) == 1 and diagonal_clear(p, player.pos):
+		var result = Combat.resolve(m, player, m.weapon, rng)
+		if not result.hit:
+			log_line("The %s misses you." % m.name)
+			return
+		player.hp = maxi(0, int(player.hp) - int(result.damage))
+		log_line("The %s hits you for %d %s damage%s. (%d absorbed)" % [m.name, result.damage, result.type, " — critical!" if result.critical else "", maxi(0, int(result.raw) - int(result.damage))])
+		if player.hp <= 0:
+			mark_dead()
+			return
+		if result.damage > 0 and m.weapon.has("condition") and rng.randi_range(1, 100) <= int(m.weapon.condition_chance):
+			var kind = str(m.weapon.condition)
+			if Combat.apply_condition(player, kind, int(m.weapon.duration), rng):
+				log_line("You are %s!" % kind)
+			else:
+				log_line("You resist %s." % kind)
+	else:
+		var step = path_step(p, player.pos)
+		if step != p and step != player.pos:
+			m.pos = step
+
+func path_step(start: Vector2i, goal: Vector2i) -> Vector2i:
+	if start == goal:
+		return start
+	var frontier: Array[Vector2i] = [start]
+	var previous = {}
+	previous[start] = start
+	var head = 0
+	while head < frontier.size():
+		var current = frontier[head]
+		head += 1
+		if current == goal:
+			var step = goal
+			while previous[step] != start:
+				step = previous[step]
+			return step
+		for delta in DIRECTIONS:
+			var next: Vector2i = current + delta
+			if previous.has(next) or not passable(next) or not diagonal_clear(current, next):
+				continue
+			if next != goal and monster_at(next) >= 0:
+				continue
+			previous[next] = current
+			frontier.append(next)
+	return start
+
+func line_of_sight(a: Vector2i, b: Vector2i) -> bool:
+	var x = a.x
+	var y = a.y
+	var dx = absi(b.x - x)
+	var dy = -absi(b.y - y)
+	var sx = 1 if x < b.x else -1
+	var sy = 1 if y < b.y else -1
+	var err = dx + dy
+	while x != b.x or y != b.y:
+		var old = Vector2i(x, y)
+		var e2 = 2 * err
+		if e2 >= dy:
+			err += dy
+			x += sx
+		if e2 <= dx:
+			err += dx
+			y += sy
+		var p = Vector2i(x, y)
+		if not diagonal_clear(old, p):
+			return false
+		if p == b:
+			return true
+		if not passable(p):
+			return false
+	return true
+
+func update_visibility() -> void:
+	visible.clear()
+	var origin: Vector2i = player.pos
+	for y in range(maxi(0, origin.y - VISION), mini(height, origin.y + VISION + 1)):
+		for x in range(maxi(0, origin.x - VISION), mini(width, origin.x + VISION + 1)):
+			var p = Vector2i(x, y)
+			if origin.distance_to(p) <= VISION and line_of_sight(origin, p):
+				visible[p] = true
+				explored[p] = true

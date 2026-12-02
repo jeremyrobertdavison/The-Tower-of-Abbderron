@@ -1,4 +1,4 @@
-# The Tower of Abbderron — v0.1.1
+# The Tower of Abbderron — v0.2.0
 
 An original classic graphical roguelike with a storybook-fantasy art direction. This source project is the first engine prototype, not the full campaign or a compiled executable.
 
@@ -28,7 +28,7 @@ You awaken in a small fixed test dungeon. Defeat all four monsters, then walk on
 | Hover over a visible creature or item | Inspect name and type |
 | R (after death or victory) | Restart the trial |
 
-An attempted move into a wall costs no turn. Diagonal movement cannot cut corners. Enemies act after valid actions. Fog of war retains explored terrain but hides creatures out of sight. The hero gains XP, gold, and eventually maximum health. The trial freezes on death or victory.
+An attempted move into a wall costs no turn. Diagonal movement cannot cut corners. Enemies accumulate action energy after valid actions; faster creatures can act more often. Fog of war retains explored terrain but hides creatures out of sight. The hero gains XP, gold, and eventually maximum health. The trial freezes on death or victory.
 
 ## Project layout
 
@@ -43,7 +43,7 @@ An attempted move into a wall costs no turn. Diagonal movement cannot cut corner
 
 ## Verification and known limits
 
-The map was checked for correct dimensions, closed boundaries, creature counts, and reachability. The Godot engine was not available in the build environment, so GDScript compilation, the headless test suite and graphical gameplay could not be executed there. The original v0.1.0 project was launched and playtested by the user; this v0.1.1 patch has not been runtime-tested in the build environment. If Godot reports an error, capture the full error and line number from the Output/Debugger panel.
+The map was checked for correct dimensions, closed boundaries, creature counts, and reachability. The Godot engine was not available in the build environment, so GDScript compilation, the headless test suite and graphical gameplay could not be executed there. The original v0.1.0 project was launched and playtested by the user; the user reported all ten v0.1.1 regression checks passed; v0.2.0 has not been runtime-tested in the build environment. If Godot reports an error, capture the full error and line number from the Output/Debugger panel.
 
 To run the smoke test locally, use the Godot command line from this directory (replace `godot` with your actual executable path if needed):
 
@@ -69,4 +69,22 @@ This checks log text, panel bounds, and the restart button signal. A graphical p
 - No combat balance changes or new campaign mechanics. The rat is a hostile creature, not food.
 
 
-The map is intentionally handcrafted for this release; procedural floors, a full character creator, equipment interactions, magic, saved games, town, merchants, journal scrolls, bosses and the curse loop are not yet implemented. Art is temporary vector-style drawing in code. Mana and shield/armor are displayed but not yet mechanically implemented. Combat balance is provisional. No executable is provided. If exporting later, add `*.json` to the non-resource export include filter so the external content data is packaged.
+The map is intentionally handcrafted for this release; procedural floors, a full character creator, equipment interactions, magic, saved games, town, merchants, journal scrolls, bosses and the curse loop are not yet implemented. Art is temporary vector-style drawing in code. Mana is tracked but spellcasting is not yet implemented. Armor and shields now affect physical damage. Combat balance is provisional. No executable is provided. If exporting later, add `*.json` to the non-resource export include filter so the external content data is packaged.
+
+## v0.2.0 — Advanced combat
+
+- Shared combat rules in `core/combat.gd`: accuracy, critical hits, typed damage, flat physical armor, percentage resistance/vulnerability and condition resistance.
+- Hit chance is clamped to 5–95%. Attribute modifiers are floor((score−10)/2). Physical armor is applied before resistance; zero damage is possible. Critical hits double raw damage before mitigation.
+- Press B (or use the pinned weapon button) to switch between sword and shortbow. Switching costs a turn; the bow stows the shield. The temporary loadout starts with 12 arrows. Click a visible enemy within six tiles to shoot. Shots cost 120 energy vs 100 for standard actions. Invalid shots cost nothing.
+- Monsters have distinct speeds, defenses and attacks: rat 120, skeleton 90, sentinel 75 relative to hero 100. Alert creatures accumulate energy and act at 100 energy per action.
+- Rat attacks can poison (2 damage per action for three actions); sentinel attacks can stun (lose one action). Blindness is implemented in combat rules but has no natural source in this trial.
+- Leveling grants one attribute point; use the + buttons in the character panel. Constitution also increases maximum HP by 2 per point and Intelligence maximum mana by 2. Allocation costs no turn.
+- Armor and weapon statistics are temporary fixed loadout data, not the full inventory system. All values are provisional.
+
+Additional local test:
+
+```
+godot --headless --path . --script res://tests/combat_test.gd
+```
+
+All three test scripts are included but have not been executed in Godot in the build environment.
