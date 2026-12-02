@@ -1,4 +1,4 @@
-# The Tower of Abbderron — v0.3.0
+# The Tower of Abbderron — v0.3.1
 
 An original classic graphical roguelike with a storybook-fantasy art direction. This source project is an evolving engine prototype, not the full campaign or a compiled executable.
 
@@ -44,7 +44,7 @@ An attempted move into a wall costs no turn. Diagonal movement cannot cut corner
 
 ## Verification and known limits
 
-The map was checked for correct dimensions, closed boundaries, creature counts, and reachability. The Godot engine was not available in the build environment, so GDScript compilation, the headless test suite and graphical gameplay could not be executed there. The original v0.1.0 project was launched and playtested by the user; the user reported all ten v0.1.1 regression checks passed; the user reported all fifteen v0.2.0 combat checks passed. v0.3.0 has not been runtime-tested. If Godot reports an error, capture the full error and line number from the Output/Debugger panel.
+The map was checked for correct dimensions, closed boundaries, creature counts, and reachability. The Godot engine was not available in the build environment, so GDScript compilation, the headless test suite and graphical gameplay could not be executed there. The original v0.1.0 project was launched and playtested by the user; the user reported all ten v0.1.1 regression checks passed; the user reported all fifteen v0.2.0 combat checks passed. The user opened the v0.3.0 inventory and reported the equipped-slot layout; the full regression suite has not yet been confirmed. v0.3.1 runtime verification is pending. If Godot reports an error, capture the full error and line number from the Output/Debugger panel.
 
 To run the smoke test locally, use the Godot command line from this directory (replace `godot` with your actual executable path if needed):
 
@@ -101,3 +101,9 @@ Weight limit = 10 + 2.5 × Strength kg; over 75% of that limit reduces speed fro
 Magical loot may have +1 or +2 bonuses or a curse. The temporary Identify action reveals the magic without a spell or merchant. A cursed equipped item cannot be removed until restart (curse removal is future work). Weapon bonuses affect damage; armor/ring bonuses affect armor. Successful weapon hits and incoming physical hits wear the weapon and protective gear respectively. Below half or quarter durability, gear loses effectiveness; broken weapons fall back to unarmed combat, broken armor supplies no protection. Repair comes with the town milestone. Prices, durability, capacity, rarity and loot tables are provisional. The full tower, vendors, spellcasting, final art, stack splitting and save/load are not yet implemented.
 
 Additional test: `godot --headless --path . --script res://tests/inventory_test.gd`. All tests require Godot; runtime checks remain to be performed locally.
+
+## v0.3.1 — Paper-doll equipment layout
+
+All nine equipped slots are now arranged around a neutral vector character silhouette. Slot labels and equipped names are shown together; full names remain available in tooltips. Feet are retained below Ring. The equipment diagram has no scrollbar; containers and ground lists still scroll independently. Click occupied slots to inspect, drag items onto slots to equip or swap, and click empty slots to equip the selected item. No simulation or item data changed. The inventory opens at 1160 × 700 with a resizable layout.
+
+Run `godot --headless --path . --resolution 1280x800 --script res://tests/ui_test.gd` to check slot layout and existing UI behavior.

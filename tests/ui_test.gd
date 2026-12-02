@@ -28,6 +28,32 @@ func run_tests() -> void:
 	await process_frame
 	check(ui.inventory_window.visible and ui.inventory_window.summary.text.contains("Backpack"), "Inventory window opens with capacity summary")
 	check(ui.game.turn == before, "Opening inventory costs no time")
+	for i in range(3):
+		await process_frame
+	var doll = ui.inventory_window.equipment_doll
+	check(doll.slots.size() == 9, "All nine paper-doll equipment slots exist")
+	var slots_fit = true
+	var overlap = false
+	var seen_rects: Array[Rect2] = []
+	for slot in ui.game.inventory.SLOTS:
+		var button = doll.slots[slot]
+		var rect = Rect2(button.position, button.size)
+		if not Rect2(Vector2.ZERO, doll.size).encloses(rect):
+			slots_fit = false
+		for old in seen_rects:
+			if old.intersects(rect):
+				overlap = true
+		seen_rects.append(rect)
+		check(button.destination == slot, "Correct drop target: " + slot)
+	check(slots_fit and not overlap, "All equipment slots fit without overlap")
+	check(doll.slots["head"].text.contains("Empty") and doll.slots["main_hand"].text.contains("Iron sword"), "Empty and occupied slots display correctly")
+	var sword_id = doll.slots["main_hand"].item_id
+	check(doll.slots["head"]._can_drop_data(Vector2.ZERO, {"inventory_item": sword_id}), "Paper-doll slots receive item drags; engine validates compatibility")
+	doll.slots["main_hand"].pressed.emit()
+	for i in range(3):
+		await process_frame
+	check(ui.inventory_window.selected == sword_id and ui.inventory_window.details.text.contains("Iron sword"), "Click equipped item to inspect")
+	check(ui.game.turn == before, "Inspection costs no time")
 	ui.inventory_window.hide()
 	await process_frame
 	ui.on_wait_pressed()

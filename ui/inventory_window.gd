@@ -1,5 +1,8 @@
 extends Window
 const ItemButton = preload("res://ui/item_button.gd")
+const EquipmentDoll = preload("res://ui/equipment_doll.gd")
+const SLOT_LABELS = {"head":"Head", "main_hand":"Main hand", "hands":"Hands", "ring":"Ring", "feet":"Feet", "pack":"Backpack", "body":"Body", "off_hand":"Off hand", "belt":"Belt pouch"}
+var equipment_doll
 var game
 var changed: Callable
 var selected = -1
@@ -11,8 +14,8 @@ var feedback: Label
 
 func _ready() -> void:
 	title = "Inventory & Equipment"
-	size = Vector2i(1000,650)
-	min_size = Vector2i(780,500)
+	size = Vector2i(1160,700)
+	min_size = Vector2i(960,620)
 	transient = true
 	exclusive = true
 	close_requested.connect(hide)
@@ -56,7 +59,7 @@ func open_inventory() -> void:
 	selected = -1
 	feedback.text = ""
 	rebuild()
-	popup_centered(Vector2i(1000,650))
+	popup_centered(Vector2i(1160,700))
 
 func clear_children(node: Node) -> void:
 	for child in node.get_children():
@@ -82,7 +85,7 @@ func make_column(caption: String) -> VBoxContainer:
 	scroll.add_child(list)
 	return list
 
-func make_item(parent: Control, item: Dictionary, prefix: String, dest: String = "") -> void:
+func make_item(parent: Control, item: Dictionary, prefix: String, dest: String = "", paper_slot: bool = false) -> Button:
 	var b = ItemButton.new()
 	b.destination = dest
 	b.receiver = move_item
@@ -100,7 +103,23 @@ func make_item(parent: Control, item: Dictionary, prefix: String, dest: String =
 	b.clip_text = true
 	b.custom_minimum_size.y = 32
 	b.tooltip_text = b.text
-	parent.add_child(b)
+	if paper_slot:
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.add_theme_font_size_override("font_size", 14)
+		parent.call("add_slot", dest, b)
+		# Use compact padding to fit both the slot label and item name.
+		for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+			var style = b.get_theme_stylebox(state).duplicate()
+			style.content_margin_left = 5
+			style.content_margin_right = 5
+			style.content_margin_top = 3
+			style.content_margin_bottom = 3
+			b.add_theme_stylebox_override(state, style)
+		if item.is_empty():
+			b.add_theme_color_override("font_color", Color("b1b4a8"))
+	else:
+		parent.add_child(b)
+	return b
 
 func make_target(parent: Control, caption: String, dest: String) -> void:
 	var b = ItemButton.new()
@@ -119,9 +138,21 @@ func rebuild() -> void:
 	if not inv.items.has(selected):
 		selected = -1
 	summary.text = "Weight %.2f / %.2f kg   |   Backpack %.2f / %.2f L   |   Pouch %.2f / %.2f L   |   Gold %d" % [inv.weight(),inv.limit(int(game.player.strength)),inv.volume("backpack"),inv.capacity("backpack"),inv.volume("pouch"),inv.capacity("pouch"),game.player.gold]
-	var equip = make_column("EQUIPMENT")
+	var equip_panel = PanelContainer.new()
+	equip_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	equip_panel.size_flags_stretch_ratio = 2.0
+	contents.add_child(equip_panel)
+	var equip = VBoxContainer.new()
+	equip_panel.add_child(equip)
+	var equip_title = Label.new()
+	equip_title.text = "EQUIPMENT"
+	equip_title.add_theme_color_override("font_color", Color("d5b47b"))
+	equip.add_child(equip_title)
+	equipment_doll = EquipmentDoll.new()
+	equipment_doll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	equip.add_child(equipment_doll)
 	for slot in inv.SLOTS:
-		make_item(equip,inv.equipped(slot),slot.replace("_"," ").capitalize()+": ",slot)
+		make_item(equipment_doll, inv.equipped(slot), str(SLOT_LABELS[slot]) + "\n", slot, true)
 	var pack = make_column("CONTAINERS")
 	for location in inv.STORAGE:
 		make_target(pack,"Move to "+location,location)

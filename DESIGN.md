@@ -40,3 +40,5 @@ The player-facing story, journal text and final artwork are left open for the au
 - v0.1.1: user reported 10/10 regression checks passed.
 - v0.2.0: user reported 15/15 combat checks passed.
 - v0.3.0: inventory source build; pending Godot runtime verification.
+
+- v0.3.1: paper-doll equipment interface; all nine original slots retained, inventory rules unchanged. Runtime verification pending.
