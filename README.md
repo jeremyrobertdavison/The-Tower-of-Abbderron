@@ -1,4 +1,4 @@
-# The Tower of Abbderron — v0.1.0
+# The Tower of Abbderron — v0.1.1
 
 An original classic graphical roguelike with a storybook-fantasy art direction. This source project is the first engine prototype, not the full campaign or a compiled executable.
 
@@ -13,7 +13,7 @@ No external plugins, art packs, accounts or paid assets are required. The defaul
 
 ## Play the first trial
 
-You awaken in a small fixed test dungeon. Defeat all four monsters, then walk onto the eastern stair in the southern hall to complete the prototype. You can restart and optionally enter a character name using the right-hand panel. This is **not** the canonical opening or final ending.
+You awaken in a small fixed test dungeon. Defeat all four monsters, then walk onto the eastern stair in the southern hall to complete the prototype. Restart at any time using the button at the top of the right-hand panel, or press R after death or victory. Optionally enter a name near the bottom of the scrollable character sheet. This is **not** the canonical opening or final ending.
 
 | Control | Action |
 |---|---|
@@ -25,6 +25,8 @@ You awaken in a small fixed test dungeon. Defeat all four monsters, then walk on
 | H / Drink potion button | Recover up to 15 HP |
 | Space / Wait button | Wait a turn |
 | Walk onto a potion | Pick it up automatically |
+| Hover over a visible creature or item | Inspect name and type |
+| R (after death or victory) | Restart the trial |
 
 An attempted move into a wall costs no turn. Diagonal movement cannot cut corners. Enemies act after valid actions. Fog of war retains explored terrain but hides creatures out of sight. The hero gains XP, gold, and eventually maximum health. The trial freezes on death or victory.
 
@@ -41,7 +43,7 @@ An attempted move into a wall costs no turn. Diagonal movement cannot cut corner
 
 ## Verification and known limits
 
-The map was checked for correct dimensions, closed boundaries, creature counts, and reachability. The Godot engine was not available in the build environment, so GDScript compilation, the headless test suite and graphical gameplay could not be executed there. The project is an unverified initial source build. If Godot reports an error, capture the full error and line number from the Output/Debugger panel.
+The map was checked for correct dimensions, closed boundaries, creature counts, and reachability. The Godot engine was not available in the build environment, so GDScript compilation, the headless test suite and graphical gameplay could not be executed there. The original v0.1.0 project was launched and playtested by the user; this v0.1.1 patch has not been runtime-tested in the build environment. If Godot reports an error, capture the full error and line number from the Output/Debugger panel.
 
 To run the smoke test locally, use the Godot command line from this directory (replace `godot` with your actual executable path if needed):
 
@@ -49,6 +51,22 @@ To run the smoke test locally, use the Godot command line from this directory (r
 godot --headless --path . --script res://tests/smoke_test.gd
 ```
 
-The test scene checks movement, collision, door interaction, visibility, potions, waits, victory, resets and XP. Run the actual main scene as well; the smoke tests don't cover the UI.
+The test scene checks movement, collision, door interaction, visibility, potions, waits, victory, resets and XP. Run the UI regression test as well:
+
+```
+godot --headless --path . --resolution 1280x800 --script res://tests/ui_test.gd
+```
+
+This checks log text, panel bounds, and the restart button signal. A graphical playtest is still necessary.
+
+## v0.1.1 changes
+
+- Pinned restart and trial status above the scrollable character sheet.
+- Expanded the adventure log below the map to a 210-pixel minimum panel height, with explicit scrolling and deferred scroll-to-latest behavior.
+- Redrew the Crypt Rat and healing potion to distinguish creatures from items. Added hover descriptions to the map.
+- Added R shortcut for restarting a completed or failed trial.
+- Added regression tests for stationary potions, pickup without combat rewards, and UI layout.
+- No combat balance changes or new campaign mechanics. The rat is a hostile creature, not food.
+
 
 The map is intentionally handcrafted for this release; procedural floors, a full character creator, equipment interactions, magic, saved games, town, merchants, journal scrolls, bosses and the curse loop are not yet implemented. Art is temporary vector-style drawing in code. Mana and shield/armor are displayed but not yet mechanically implemented. Combat balance is provisional. No executable is provided. If exporting later, add `*.json` to the non-resource export include filter so the external content data is packaged.
