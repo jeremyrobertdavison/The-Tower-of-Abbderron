@@ -10,6 +10,8 @@ const GOLD = Color("d5b47b")
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	resized.connect(queue_redraw)
+	# Enable tile inspection through Godot tooltips.
+	tooltip_text = "Inspect tile"
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and game != null:
@@ -17,6 +19,37 @@ func _gui_input(event: InputEvent) -> void:
 		if p.x >= 0 and p.y >= 0 and p.x < game.width and p.y < game.height:
 			tile_clicked.emit(p)
 			accept_event()
+
+func _get_tooltip(at_position: Vector2) -> String:
+	if game == null:
+		return ""
+	var p = Vector2i(((at_position - offset) / cell).floor())
+	if not game.explored.has(p):
+		return ""
+	if game.visible.has(p):
+		if p == game.player.pos:
+			return "%s — You" % game.player.name
+		var index: int = game.monster_at(p)
+		if index >= 0:
+			var m: Dictionary = game.monsters[index]
+			var details = "%s — Hostile creature\nHP: %d / %d\nArmor: %d | Speed: %d" % [m.name, m.hp, m.max_hp, m.armor, m.speed]
+			for kind in m.get("resistances", {}):
+				var amount = int(m.resistances[kind])
+				details += "\n%s: %d%% %s" % [str(kind).capitalize(), absi(amount), "resistance" if amount >= 0 else "vulnerability"]
+			return details
+		if p in game.potions:
+			return "Healing potion — Walk onto tile to collect"
+		var loot: Array = game.inventory.at("ground",p)
+		if not loot.is_empty():
+			var names: Array[String] = []
+			for item in loot:
+				names.append(game.inventory.name_of(item))
+			return "Loot — " + ", ".join(PackedStringArray(names)) + "\nStand here and open inventory [I]"
+	match game.tile(p):
+		"+": return "Closed door"
+		">": return "Staircase"
+		"#": return "Wall"
+	return ""
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("101416"))
@@ -56,9 +89,19 @@ func _draw() -> void:
 	for p in game.potions:
 		if game.visible.has(p):
 			var c = center(p)
-			draw_circle(c + Vector2(0, cell * 0.08), cell * 0.22, Color("9f4441"))
-			draw_rect(Rect2(c + Vector2(-cell * 0.07, -cell * 0.24), Vector2(cell * 0.14, cell * 0.19)), GOLD)
-			draw_circle(c + Vector2(-cell * 0.07, 0), cell * 0.045, Color("f6c9a3"))
+			# A bright glass bottle with a neck, cork and medical cross.
+			poly([Vector2(-0.10,-0.27),Vector2(0.10,-0.27),Vector2(0.10,-0.10),Vector2(0.25,0.10),Vector2(0.21,0.32),Vector2(-0.21,0.32),Vector2(-0.25,0.10),Vector2(-0.10,-0.10)], Color("b8dedf"), c)
+			poly([Vector2(-0.19,0.08),Vector2(0.19,0.08),Vector2(0.16,0.26),Vector2(-0.16,0.26)], Color("a83e55"), c)
+			draw_rect(Rect2(c + Vector2(-0.12,-0.33)*cell, Vector2(0.24,0.10)*cell), GOLD)
+			draw_line(c + Vector2(-0.09,0.15)*cell,c + Vector2(0.09,0.15)*cell,Color("fff2dd"),2.0,true)
+			draw_line(c + Vector2(0,0.06)*cell,c + Vector2(0,0.24)*cell,Color("fff2dd"),2.0,true)
+	for item in game.inventory.items.values():
+		if item.location == "ground" and game.visible.has(item.pos):
+			var c = center(item.pos)
+			# Loot satchel, distinct from monsters and potion bottles.
+			poly([Vector2(-0.19,-0.16),Vector2(0.19,-0.16),Vector2(0.29,0.21),Vector2(0,0.32),Vector2(-0.29,0.21)],Color("aa814c"),c)
+			draw_line(c+Vector2(-0.19,-0.15)*cell,c+Vector2(0.19,-0.15)*cell,GOLD,2.0,true)
+			draw_circle(c,cell*0.055,GOLD)
 	for m in game.monsters:
 		if game.visible.has(m.pos):
 			draw_creature(m)
@@ -89,10 +132,22 @@ func draw_creature(m: Dictionary) -> void:
 	var c = center(m.pos)
 	draw_circle(c + Vector2(0, cell * 0.12), cell * 0.33, Color(0.1, 0.08, 0.08, 0.6))
 	if m.name == "Crypt rat":
-		draw_circle(c, cell * 0.23, Color("766052"))
-		draw_circle(c + Vector2(cell * 0.17, -cell * 0.09), cell * 0.14, Color("9b7b64"))
-		draw_circle(c + Vector2(cell * 0.16, -cell * 0.21), cell * 0.07, Color("a98a79"))
-		draw_line(c - Vector2(cell * 0.12, 0), c + Vector2(-cell * 0.38, cell * 0.18), Color("ba9781"), 2.0, true)
+		# Distinct rat silhouette: curved tail, pointed muzzle, ears, eyes and whiskers.
+		var fur = Color("777d83")
+		var pink = Color("c9979a")
+		draw_polyline(PackedVector2Array([c+Vector2(-0.17,0.08)*cell,c+Vector2(-0.32,0.12)*cell,c+Vector2(-0.43,0.02)*cell,c+Vector2(-0.39,-0.16)*cell]), pink, 2.0, true)
+		draw_circle(c + Vector2(-0.09,0.04)*cell, cell*0.23, fur)
+		draw_circle(c + Vector2(0.12,-0.06)*cell, cell*0.15, fur.lightened(0.15))
+		poly([Vector2(0.07,-0.18),Vector2(0.36,-0.02),Vector2(0.10,0.09)], fur.lightened(0.15), c)
+		for ear in [Vector2(0.04,-0.22),Vector2(0.17,-0.21)]:
+			draw_circle(c+ear*cell,cell*0.085,fur.lightened(0.2))
+			draw_circle(c+ear*cell,cell*0.049,pink)
+		draw_circle(c+Vector2(0.20,-0.09)*cell,cell*0.045,INK)
+		draw_circle(c+Vector2(0.35,-0.02)*cell,cell*0.045,pink)
+		for paw in [Vector2(-0.16,0.24),Vector2(0.12,0.21)]:
+			draw_circle(c+paw*cell,cell*0.065,pink)
+		for dy in [-0.07,0.07]:
+			draw_line(c+Vector2(0.27,0.01)*cell,c+Vector2(0.44,dy)*cell,Color("d7d0c5"),1.0,true)
 	else:
 		var bone = Color("d7cfb5") if m.name == "Skeleton" else Color("a6af8f")
 		if m.name == "Grave sentinel":

@@ -35,3 +35,8 @@
 | 1.0 | Complete game |
 
 The player-facing story, journal text and final artwork are left open for the author. All test content in v0.1.0 is noncanonical.
+
+## Playtest record
+- v0.1.1: user reported 10/10 regression checks passed.
+- v0.2.0: user reported 15/15 combat checks passed.
+- v0.3.0: inventory source build; pending Godot runtime verification.

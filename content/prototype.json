@@ -20,10 +20,150 @@
     "#.......................#",
     "#########################"
   ],
-  "player": {"strength": 14, "dexterity": 12, "constitution": 14, "intelligence": 10, "hp": 30, "mana": 12, "potions": 2},
+  "player": {
+    "strength": 14,
+    "dexterity": 12,
+    "constitution": 14,
+    "intelligence": 10,
+    "hp": 30,
+    "mana": 12,
+    "potions": 2,
+    "armor": 2,
+    "evasion": 5,
+    "accuracy": 78,
+    "critical": 8,
+    "speed": 100,
+    "arrows": 12,
+    "resistances": {},
+    "condition_resistances": {
+      "poisoned": 15
+    }
+  },
   "monsters": {
-    "r": {"name": "Crypt rat", "hp": 7, "accuracy": 65, "damage": 3, "xp": 12},
-    "s": {"name": "Skeleton", "hp": 12, "accuracy": 65, "damage": 5, "xp": 20},
-    "g": {"name": "Grave sentinel", "hp": 20, "accuracy": 70, "damage": 7, "xp": 40}
+    "r": {
+      "name": "Crypt rat",
+      "hp": 7,
+      "accuracy": 63,
+      "dexterity": 14,
+      "strength": 10,
+      "armor": 0,
+      "evasion": 5,
+      "critical": 3,
+      "speed": 120,
+      "xp": 12,
+      "weapon": {
+        "dice": 1,
+        "sides": 4,
+        "type": "piercing",
+        "condition": "poisoned",
+        "duration": 3,
+        "condition_chance": 20
+      }
+    },
+    "s": {
+      "name": "Skeleton",
+      "hp": 12,
+      "accuracy": 65,
+      "dexterity": 10,
+      "strength": 12,
+      "armor": 1,
+      "evasion": 0,
+      "critical": 5,
+      "speed": 90,
+      "xp": 20,
+      "resistances": {
+        "piercing": 50,
+        "bludgeoning": -25,
+        "poison": 100
+      },
+      "condition_resistances": {
+        "poisoned": 100
+      },
+      "weapon": {
+        "dice": 1,
+        "sides": 5,
+        "type": "slashing"
+      }
+    },
+    "g": {
+      "name": "Grave sentinel",
+      "hp": 24,
+      "accuracy": 70,
+      "dexterity": 8,
+      "strength": 14,
+      "armor": 2,
+      "evasion": 0,
+      "critical": 5,
+      "speed": 75,
+      "xp": 40,
+      "resistances": {
+        "poison": 100,
+        "cold": 25
+      },
+      "condition_resistances": {
+        "poisoned": 100,
+        "stunned": 40
+      },
+      "weapon": {
+        "dice": 1,
+        "sides": 6,
+        "type": "bludgeoning",
+        "condition": "stunned",
+        "duration": 1,
+        "condition_chance": 20
+      }
+    }
+  },
+  "weapons": {
+    "sword": {
+      "name": "Iron sword",
+      "dice": 1,
+      "sides": 8,
+      "type": "slashing",
+      "stat": "strength",
+      "accuracy": 0,
+      "cost": 100,
+      "range": 1
+    },
+    "bow": {
+      "name": "Shortbow",
+      "dice": 1,
+      "sides": 6,
+      "type": "piercing",
+      "stat": "dexterity",
+      "accuracy": 0,
+      "cost": 120,
+      "range": 6
+    },
+    "mace": {
+      "name": "Iron mace",
+      "dice": 1,
+      "sides": 6,
+      "type": "bludgeoning",
+      "stat": "strength",
+      "accuracy": 0,
+      "cost": 100,
+      "range": 1
+    },
+    "axe": {
+      "name": "Battleaxe",
+      "dice": 1,
+      "sides": 10,
+      "type": "slashing",
+      "stat": "strength",
+      "accuracy": -3,
+      "cost": 120,
+      "range": 1
+    },
+    "fists": {
+      "name": "Unarmed",
+      "dice": 1,
+      "sides": 3,
+      "type": "bludgeoning",
+      "stat": "strength",
+      "accuracy": 0,
+      "cost": 100,
+      "range": 1
+    }
   }
 }
